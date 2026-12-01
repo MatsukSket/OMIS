@@ -2,13 +2,13 @@ from datetime import date
 from pathlib import Path
 import sqlite3
 
-from PySide6.QtCore import QDate, Signal, QTimer
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QDate, Qt, Signal, QTimer
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QWidget, QDialog, QMainWindow, QLabel, QLineEdit, QPushButton, QComboBox,
-    QVBoxLayout, QHBoxLayout, QFormLayout, QDialogButtonBox, QTableWidget,
+    QVBoxLayout, QHBoxLayout, QDialogButtonBox, QTableWidget,
     QTableWidgetItem, QHeaderView, QAbstractItemView, QFrame, QMessageBox,
-    QFileDialog, QDateEdit, QTabWidget, QProgressBar, QCheckBox, QSpinBox
+    QFileDialog, QDateEdit, QTabWidget, QCheckBox, QSpinBox, QGroupBox, QListWidget, QListWidgetItem
 )
 from .model import (User, Client, Task, Deal, Call, ROLES, PRIORITIES, STATUSES,
                     AccessControlService, ClientRepository, TaskRepository, DealRepository,
@@ -18,27 +18,42 @@ from .notifications import Inbox
 from .services import ClientService, TaskService, ValidationService, ExcelReportExporter, FileStorage
 
 STYLE = """
-QWidget {font: 10pt 'Segoe UI';color:#172337;}
-QMainWindow,QDialog {background:#f4f6fa;}
-QFrame#sidebar {background:#162034;} QFrame#sidebar QLabel {color:white;}
-QPushButton {background:white;border:1px solid #cdd6e1;border-radius:5px;padding:7px 12px;}
-QPushButton:hover {background:#e9efff;} QPushButton#primary,QPushButton:checked {background:#385fe0;color:white;}
-QFrame#sidebar QPushButton {text-align:left;color:white;background:#162034;border:0;}
-QFrame#sidebar QPushButton:checked {background:#395fd9;}
-QLabel#heading {font-size:19pt;font-weight:650;} QLabel#brand {font-size:20pt;font-weight:bold;}
-QLineEdit,QComboBox,QDateEdit,QSpinBox {background:white;border:1px solid #cbd4df;border-radius:4px;padding:6px;}
+QWidget {font: 10pt 'Segoe UI';color:#182230;}
+QMainWindow,QWidget#page {background:#f3f4f6;}
+QDialog {background:white;}
+QFrame#sidebar {background:#121826;}
+QFrame#sidebar QLabel {color:#e6ebf3;}
+QFrame#sidebar QLabel#profile {color:#aab5c8;}
+QPushButton {background:white;border:1px solid #dce1e8;border-radius:7px;padding:7px 12px;font-weight:600;}
+QPushButton:hover {background:#eef2ff;}
+QPushButton:disabled {color:#8791a1;background:#f4f5f7;}
+QPushButton#primary {background:#365cdb;color:white;border-color:#365cdb;}
+QPushButton#primary:hover {background:#294bc2;}
+QPushButton#danger {color:#be2635;border-color:#f2c6cc;}
+QFrame#sidebar QPushButton {text-align:left;color:#e2e8f0;background:transparent;border:0;padding:9px 12px;}
+QFrame#sidebar QPushButton:hover {background:#222e43;}
+QFrame#sidebar QPushButton:checked {background:#365cdb;color:white;}
+QLabel#heading {font-size:19pt;font-weight:700;}
+QLabel#brand {font-size:16pt;font-weight:700;}
+QLabel#muted {color:#526078;}
+QLabel#metric {font-size:18pt;font-weight:700;}
+QLineEdit,QComboBox,QDateEdit,QSpinBox {background:white;border:1px solid #dce1e8;border-radius:6px;padding:6px 8px;}
+QLineEdit:focus,QComboBox:focus,QDateEdit:focus,QSpinBox:focus {border-color:#365cdb;}
 QComboBox {combobox-popup:0;}
-QComboBoxPrivateContainer {background:#ffffff;border:0;}
-QComboBox QAbstractItemView {background:#ffffff;color:#172337;border:1px solid #cbd4df;selection-background-color:#385fe0;selection-color:#ffffff;}
-QComboBox QAbstractItemView::item {background:#ffffff;color:#172337;padding:5px;}
-QComboBox QAbstractItemView::item:selected,QComboBox QAbstractItemView::item:hover {background:#385fe0;color:#ffffff;}
-QTableWidget {background:white;alternate-background-color:#f7f9fc;border:1px solid #dce2ec;selection-background-color:#cddaff;selection-color:#162034;}
-QHeaderView::section {background:#ecf0f7;padding:7px;border:0;font-weight:bold;}
-QLineEdit:focus,QComboBox:focus,QDateEdit:focus {border-color:#385fe0;}
-QFrame#sidebar QPushButton:hover:!checked {background:#263953;}
-QTabWidget::pane {background:white;border:1px solid #cbd4df;}
-QTabBar::tab {background:#ecf0f7;padding:7px 14px;}
-QTabBar::tab:selected {background:white;border-bottom:2px solid #385fe0;}
+QComboBoxPrivateContainer {background:white;border:0;}
+QComboBox QAbstractItemView {background:white;color:#182230;border:1px solid #dce1e8;selection-background-color:#365cdb;selection-color:white;}
+QComboBox QAbstractItemView::item {background:white;color:#182230;padding:5px;}
+QComboBox QAbstractItemView::item:selected,QComboBox QAbstractItemView::item:hover {background:#365cdb;color:white;}
+QTableWidget {background:white;border:1px solid #e1e5eb;border-radius:8px;selection-background-color:#dfe8ff;selection-color:#182230;gridline-color:#edf0f4;}
+QHeaderView::section {background:#f7f8fa;color:#4b566a;padding:8px;border:0;border-bottom:1px solid #e6eaf0;font-weight:700;}
+QTabWidget::pane {background:white;border:1px solid #e1e5eb;border-radius:7px;}
+QTabBar::tab {color:#526078;background:transparent;padding:8px 14px;}
+QTabBar::tab:selected {color:#2950cd;border-bottom:2px solid #365cdb;font-weight:700;}
+QGroupBox {background:white;border:1px solid #e1e5eb;border-radius:9px;margin-top:14px;padding:14px 10px 9px;font-weight:700;}
+QGroupBox::title {subcontrol-origin:margin;left:12px;padding:0 4px;}
+QListWidget {background:white;border:1px solid #e1e5eb;border-radius:8px;color:#182230;outline:0;}
+QListWidget::item {padding:12px;border-bottom:1px solid #edf0f4;}
+QListWidget::item:selected {background:#e5edff;color:#182230;}
 QCalendarWidget {background:white;}
 QCalendarWidget QWidget#qt_calendar_navigationbar {background:#eaf0fa;}
 QCalendarWidget QToolButton {color:#172337;background:transparent;border:0;padding:4px 8px;font-weight:bold;}
@@ -47,8 +62,6 @@ QCalendarWidget QMenu,QCalendarWidget QSpinBox {background:white;color:#172337;}
 QCalendarWidget QMenu::item:selected {background:#385fe0;color:white;}
 QCalendarWidget QAbstractItemView {background:white;alternate-background-color:#edf2fa;color:#172337;selection-background-color:#385fe0;selection-color:white;}
 QCalendarWidget QAbstractItemView:disabled {color:#65748a;}
-QProgressBar {background:#ecf0f7;border:1px solid #cbd4df;text-align:center;}
-QProgressBar::chunk {background:#adc3ff;}
 """
 
 
@@ -66,6 +79,34 @@ def title(text):
     return w
 
 
+def muted(text):
+    label = QLabel(text)
+    label.setObjectName('muted')
+    return label
+
+
+def toolbar(layout, first, *actions, heading=False):
+    row = QHBoxLayout()
+    layout.addLayout(row)
+    row.addWidget(first, 1 if heading or isinstance(first, QLineEdit) else 0)
+    for widget in actions:
+        row.addWidget(widget)
+    if not heading and not isinstance(first, QLineEdit):
+        row.addStretch()
+    return row
+
+
+def filter_options(rows, key, all_label):
+    values = sorted({row[key] for row in rows if row[key]}, key=str.casefold)
+    return combo([(None, all_label), *((value, value) for value in values)])
+
+
+def color_cell(table, row, column, foreground, background):
+    item = table.item(row, column)
+    item.setForeground(QColor(foreground))
+    item.setBackground(QColor(background))
+
+
 def combo(options, current=None):
     w = QComboBox()
     for value, label in options:
@@ -78,12 +119,12 @@ def combo(options, current=None):
 
 def grid(headers, rows):
     w = QTableWidget(0, len(headers))
-    w.setHorizontalHeaderLabels(headers)
+    w.setHorizontalHeaderLabels([label.upper() for label in headers])
     w.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     w.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     w.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     w.verticalHeader().hide()
-    w.setAlternatingRowColors(True)
+    w.verticalHeader().setDefaultSectionSize(38)
     w.setShowGrid(False)
     w.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
     fill_grid(w, rows)
@@ -108,19 +149,40 @@ def date_field(value=None):
     return field
 
 
+def paired_fields(left_label, left, right_label, right):
+    row = QWidget()
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    for caption, control in ((left_label, left), (right_label, right)):
+        column = QVBoxLayout()
+        label = QLabel(caption)
+        label.setBuddy(control)
+        column.addWidget(label)
+        column.addWidget(control)
+        layout.addLayout(column, 1)
+    return row
+
+
 def form(parent, caption, fields, save):
     dialog = QDialog(parent)
     dialog.setWindowTitle(caption)
-    dialog.setMinimumWidth(430)
+    dialog.setMinimumWidth(500)
     layout = QVBoxLayout(dialog)
+    layout.setContentsMargins(22, 20, 22, 18)
+    layout.setSpacing(16)
     layout.addWidget(title(caption))
-    entries = QFormLayout()
+    entries = QVBoxLayout()
+    entries.setSpacing(10)
     for name, widget in fields:
-        entries.addRow(name,widget)
+        if name:
+            caption_label = QLabel(name)
+            caption_label.setBuddy(widget)
+            entries.addWidget(caption_label)
+        entries.addWidget(widget)
     layout.addLayout(entries)
     actions = QDialogButtonBox()
     actions.addButton('Отмена',QDialogButtonBox.ButtonRole.RejectRole)
-    actions.addButton('Сохранить',QDialogButtonBox.ButtonRole.AcceptRole)
+    actions.addButton('Сохранить',QDialogButtonBox.ButtonRole.AcceptRole).setObjectName('primary')
     def submit():
         try:
             save()
@@ -170,23 +232,62 @@ class Login(QDialog):
 
 class ClientListView:
     def openClients(self):
-        layout = self.page('Клиенты', self.scoped_title('клиенты'))
+        layout = self.page('Клиенты', self.scoped_title('клиенты'),
+                           [button('+ Добавить клиента', self.client_form, True)])
         rows = self.clients.list()
         search = QLineEdit()
         search.setPlaceholderText('Поиск по компании, телефону или email')
-        tools = QHBoxLayout()
-        layout.addLayout(tools)
-        tools.addWidget(search)
-        tools.addWidget(button('+ Добавить клиента', self.client_form,True))
-        table = grid(['Компания','Контакт','Телефон','Email','Менеджер','Отдел'],
-                     [[r[k] for k in ('company','contact','phone','email','owner','department')] for r in rows])
+        department = filter_options(rows, 'department', 'Все отделы')
+        manager = filter_options(rows, 'owner', 'Все менеджеры')
+        status = combo([(None, 'Все статусы'), (0, 'В работе'), (1, 'Завершено')])
+        filters = [status]
+        if self.user.role != ROLES[0]:
+            filters.insert(0, manager)
+        if self.user.role == ROLES[2]:
+            filters.insert(0, department)
+        toolbar(layout, search, *filters)
+        count = muted('')
+        layout.addWidget(count)
+        tasks = {}
+        for task in self.tasks.list():
+            tasks.setdefault(task['client'], []).append(task)
+        summaries = []
+        for client in rows:
+            pending = [task for task in tasks.get(client['id'], ()) if task['status'] != STATUSES[-1]]
+            overdue = sum(task['due'] < date.today().isoformat() for task in pending)
+            summaries.append((overdue, len(pending)))
+        columns = [('Компания','company'),('Контакт','contact'),('Телефон','phone'),
+                   ('Email','email'),('Менеджер','owner')]
+        if self.user.role == ROLES[2]:
+            columns.append(('Отдел', 'department'))
+        table = grid([name for name, _ in columns]+['Задачи'], [
+            [r[key] for _, key in columns] +
+            [f'Просрочено: {late}' if late else f'Активных: {active}' if active else 'Нет активных']
+            for r,(late,active) in zip(rows,summaries)])
+        for i, (late, active) in enumerate(summaries):
+            if late:
+                for col in range(table.columnCount()):
+                    color_cell(table, i, col, '#9d2534' if col == len(columns) else '#182230', '#fce9e9')
+            elif active:
+                color_cell(table, i, len(columns), '#80520b', '#fff4d9')
         layout.addWidget(table)
-        def filter_rows(query):
+        def filter_rows():
+            visible = 0
+            query = search.text().strip().casefold()
             for i,r in enumerate(rows):
-                table.setRowHidden(i,query.casefold() not in ' '.join(str(x) for x in r).casefold())
+                matched = query in ' '.join(str(r[k]) for k in ('company','contact','phone','email')).casefold()
+                matched &= manager.currentData() in (None, r['owner'])
+                matched &= department.currentData() in (None, r['department'])
+                matched &= status.currentData() in (None, r['finished'])
+                table.setRowHidden(i, not matched)
+                visible += int(matched)
+            count.setText(f'Клиентов найдено: {visible}')
             table.clearSelection()
             table.setCurrentCell(-1,-1)
         search.textChanged.connect(filter_rows)
+        for field in filters:
+            field.currentIndexChanged.connect(filter_rows)
+        filter_rows()
         show = lambda:self.selected(table,rows,self.card)
         table.doubleClicked.connect(lambda _:show())
         actions = QHBoxLayout()
@@ -195,6 +296,43 @@ class ClientListView:
             table, rows, lambda client: self.card(client, show_deals=True))))
         actions.addStretch()
         layout.addLayout(actions)
+        if self.user.role == ROLES[0]:
+            preview = QGroupBox('Карточка клиента')
+            preview_layout = QVBoxLayout(preview)
+            contact = muted('')
+            preview_layout.addWidget(contact)
+            details = QTabWidget()
+            preview_layout.addWidget(details)
+            tables = [
+                grid(['Описание', 'Приоритет', 'Статус'], []),
+                grid(['Сумма, BYN', 'Открыта', 'Закрыта'], []),
+                grid(['Дата', 'Результат'], []),
+                grid(['Файл', 'Размер, байт'], []),
+            ]
+            for label, records in zip(('Задачи', 'Сделки', 'Звонки', 'Файлы'), tables):
+                details.addTab(records, label)
+            layout.addWidget(preview, 1)
+            preview.setMinimumHeight(206)
+
+            def preview_client():
+                index = table.currentRow()
+                preview.setVisible(index >= 0)
+                if index < 0:
+                    return
+                client = rows[index]
+                key = client['id']
+                preview.setTitle(client['company'] + ' — карточка клиента')
+                contact.setText('  ·  '.join(client[field] for field in ('contact', 'phone', 'email')))
+                fill_grid(tables[0], [(t['description'], t['priority'], t['status']) for t in tasks.get(key, ())])
+                fill_grid(tables[1], [(d['amount'], d['created'], d['closed'] or 'Открыта') for d in self.deals.list(key)])
+                fill_grid(tables[2], [(c['day'], c['result']) for c in self.calls.list(key)])
+                fill_grid(tables[3], [(f['name'], f['size']) for f in self.storage.find(key)])
+
+            table.currentCellChanged.connect(preview_client)
+            if rows:
+                table.selectRow(0)
+            else:
+                preview.hide()
 
     def client_form(self,r=None):
         fields = [QLineEdit(r[k] if r else '') for k in ('company','contact','phone','email')]
@@ -208,7 +346,11 @@ class ClientListView:
                 self.clients.update(r['id'], client)
             else:
                 self.clients.create(client)
-        if form(self,'Редактирование клиента' if r else 'Новый клиент',list(zip(['Компания','Контактное лицо','Телефон','Email'],fields))+[('Менеджер',managers), ('',finished)],save):
+        company, contact, phone, email = fields
+        contact_row = paired_fields('Контактное лицо', contact, 'Телефон', phone)
+        if form(self, 'Редактирование клиента' if r else 'Новый клиент',
+                [('Название компании', company), ('', contact_row), ('Email', email),
+                 ('Менеджер', managers), ('', finished)], save):
             self.openClients()
 
 
@@ -248,7 +390,9 @@ class ClientCardView:
 
         actions.addWidget(button(labels[0], edit_record, True))
         actions.addWidget(button(labels[1], edit_selected))
-        actions.addWidget(button(labels[2], lambda: self.selected(table, rows, delete)))
+        remove = button(labels[2], lambda: self.selected(table, rows, delete))
+        remove.setObjectName('danger')
+        actions.addWidget(remove)
         table.doubleClicked.connect(lambda _: edit_selected())
         refresh()
         return panel
@@ -321,18 +465,25 @@ class ClientCardView:
 
         actions.addWidget(button('+ Новая сделка', edit, True))
         actions.addWidget(button('Изменить сделку', edit_selected))
-        actions.addWidget(button('Удалить сделку', lambda: self.selected(table, rows, delete)))
+        remove = button('Удалить сделку', lambda: self.selected(table, rows, delete))
+        remove.setObjectName('danger')
+        actions.addWidget(remove)
         table.doubleClicked.connect(lambda _: edit_selected())
         refresh()
         return panel
 
     def card(self,r, *, show_deals=False):
+        initial_changes = self.db.db.total_changes
         dialog = QDialog(self)
         dialog.setWindowTitle('Карточка клиента')
         dialog.resize(720,440)
         layout = QVBoxLayout(dialog)
         layout.addWidget(title(r['company']))
-        layout.addWidget(QLabel(' · '.join(r[k] for k in ('contact','phone','email'))))
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(14)
+        layout.addWidget(muted(f"Контактное лицо: {r['contact']}"))
+        layout.addWidget(muted(f"Телефон: {r['phone']}   ·   Email: {r['email']}"))
+        layout.addWidget(muted(f"Менеджер: {r['owner']}"))
         tabs = QTabWidget()
         layout.addWidget(tabs)
         files = self.storage.find(r['id'])
@@ -355,19 +506,30 @@ class ClientCardView:
         if show_deals:
             tabs.setCurrentWidget(deals)
         def attach():
-            fn,_ = QFileDialog.getOpenFileName(dialog,'Прикрепить файл','','Документы (*.pdf *.docx *.xlsx *.jpg *.png)')
-            if fn:
-                try:
-                    file_id = self.storage.store(r['id'], fn)
-                    record = next(file for file in self.storage.find(r['id']) if file['id']==file_id)
-                    files.append(record)
-                    i=ft.rowCount()
-                    ft.insertRow(i)
-                    for j,k in enumerate(('name','size')):
-                        ft.setItem(i,j,QTableWidgetItem(str(record[k])))
-                    tabs.setCurrentWidget(ft)
-                except (ValueError,OSError,sqlite3.Error) as err:
-                    QMessageBox.warning(dialog,'Файл',str(err))
+            selected_file = QLineEdit()
+            selected_file.setReadOnly(True)
+            selected_file.setPlaceholderText('Файл не выбран')
+            field = QWidget()
+            controls = QHBoxLayout(field)
+            controls.setContentsMargins(0, 0, 0, 0)
+            def browse():
+                path, _ = QFileDialog.getOpenFileName(field, 'Выбрать файл', '',
+                                                       'Документы (*.pdf *.docx *.xlsx *.jpg *.png)')
+                if path:
+                    selected_file.setText(path)
+            controls.addWidget(selected_file, 1)
+            controls.addWidget(button('Выбрать файл', browse))
+
+            def save():
+                if not selected_file.text():
+                    raise ValueError('Выберите файл для загрузки.')
+                self.storage.store(r['id'], selected_file.text())
+
+            if form(dialog, 'Прикрепить файл',
+                    [('Файл', field), ('', muted('PDF, DOCX, XLSX, JPG, PNG · до 20 МБ'))], save):
+                files[:] = self.storage.find(r['id'])
+                fill_grid(ft, [(f['name'], f['size']) for f in files])
+                tabs.setCurrentWidget(ft)
         def download(f):
             target,_ = QFileDialog.getSaveFileName(dialog,'Сохранить файл',f['name'])
             if target:
@@ -379,26 +541,55 @@ class ClientCardView:
         layout.addLayout(actions)
         actions.addWidget(button('Прикрепить файл',attach))
         actions.addWidget(button('Скачать файл',lambda:self.selected(ft,files,download)))
-        actions.addWidget(button('Редактировать',dialog.accept))
+        actions.addStretch()
         actions.addWidget(button('Закрыть',dialog.reject))
+        actions.addWidget(button('Редактировать',dialog.accept,True))
         if dialog.exec():
             self.client_form(r)
+        elif self.db.db.total_changes != initial_changes:
+            self.openClients()
 
 
 
 class TaskDashboardView:
     def openDashboard(self):
-        layout = self.page('Задачи',self.scoped_title('задачи'))
-        layout.addWidget(QLabel('Задача — поручение сотруднику по клиенту, например отправить предложение к пятнице.'))
+        layout = self.page('Задачи', self.scoped_title('задачи'),
+                           [button('+ Новая задача', self.task_form, True)])
         rows = self.tasks.list()
+        today = date.today().isoformat()
+        priority = filter_options(rows, 'priority', 'Все приоритеты')
+        staff = filter_options(rows, 'owner', 'Все сотрудники')
+        status = filter_options(rows, 'status', 'Все статусы')
+        filters = [status, priority] if self.user.role == ROLES[0] else [staff, status, priority]
+        toolbar(layout, *filters)
+        count = muted('')
+        layout.addWidget(count)
         table = grid(['Задача','Клиент','Исполнитель','Приоритет','Срок','Статус'],[[r[k] for k in ('description','company','owner','priority','due','status')] for r in rows])
         for i,r in enumerate(rows):
-            if r['due'] < date.today().isoformat() and r['status'] != STATUSES[-1]:
-                table.item(i,4).setForeground(QColor('#bd2738'))
+            if r['due'] < today and r['status'] != STATUSES[-1]:
+                for col in range(table.columnCount()):
+                    color_cell(table,i,col,'#9d2534' if col == 4 else '#182230','#fce9e9')
+            if r['status'] == STATUSES[-1]:
+                color_cell(table,i,5,'#17633c','#e4f6e9')
+            if r['priority'] == PRIORITIES[-1]:
+                color_cell(table,i,3,'#9d2534','#fce9e9')
         layout.addWidget(table)
-        layout.addWidget(button('+ Новая задача',self.task_form,True))
-        edit = lambda:self.selected(table,rows,self.task_form)
-        layout.addWidget(button('Изменить задачу',edit))
+        def apply_filters():
+            overdue = 0
+            for i, row in enumerate(rows):
+                matched = (staff.currentData() in (None,row['owner'])
+                           and status.currentData() in (None,row['status'])
+                           and priority.currentData() in (None,row['priority']))
+                table.setRowHidden(i, not matched)
+                overdue += int(matched and row['due'] < today and row['status'] != STATUSES[-1])
+            count.setText(f'{date.today():%d.%m.%Y}   ·   Просрочено: {overdue}')
+            table.clearSelection()
+            table.setCurrentCell(-1,-1)
+        for field in filters:
+            field.currentIndexChanged.connect(apply_filters)
+        apply_filters()
+        edit = lambda: self.selected(table, rows, self.task_form)
+        toolbar(layout, button('Изменить задачу', edit))
         table.doubleClicked.connect(lambda _:edit())
 
     def task_form(self,r=None, *, parent=None, client_id=None):
@@ -424,7 +615,10 @@ class TaskDashboardView:
             if not name.text().strip() or not staff.currentData():
                 raise ValueError('Введите описание и выберите исполнителя.')
             self.tasks.save(Task(client.currentData(),name.text().strip(),staff.currentData(),priority.currentData(),due.date().toString('yyyy-MM-dd'),status.currentData()),r['id'] if r else None)
-        saved = form(parent or self,'Изменение задачи' if r else 'Новая задача',[('Описание',name),('Клиент',client),('Исполнитель',staff),('Срок',due),('Приоритет',priority),('Статус',status)],save)
+        timing = paired_fields('Приоритет', priority, 'Срок', due)
+        saved = form(parent or self, 'Изменение задачи' if r else 'Новая задача',
+                     [('Описание', name), ('Клиент', client), ('', timing),
+                      ('Исполнитель', staff), ('Статус', status)], save)
         if saved and client_id is None:
             self.openDashboard()
         return saved
@@ -433,13 +627,17 @@ class TaskDashboardView:
 
 class NotificationView:
     def notifications(self):
-        layout = self.page('Уведомления', 'Уведомления')
-        self.notice_table = grid(['Дата и время','Клиент','Событие','Статус'], [])
-        layout.addWidget(self.notice_table)
         def read():
             self.inbox.mark_read(self.notice_rows)
             self.sync_notifications()
-        layout.addWidget(button('Отметить все как прочитанные', read))
+        caption = ('Мои уведомления','Уведомления отдела','Уведомления')[ROLES.index(self.user.role)]
+        layout = self.page('Уведомления', caption,
+                           [button('Отметить все как прочитанные', read)])
+        self.notice_list = QListWidget()
+        self.notice_list.setWordWrap(True)
+        layout.addWidget(self.notice_list)
+        self.notice_empty = muted('Уведомлений пока нет.')
+        layout.addWidget(self.notice_empty)
         self.sync_notifications(force=True)
 
     def sync_notifications(self, force=False):
@@ -456,47 +654,147 @@ class NotificationView:
         unread = sum(not r['seen'] for r in rows)
         self.links['Уведомления'].setText(f'Уведомления ({unread})' if unread else 'Уведомления')
         if self.links['Уведомления'].isChecked():
-            fill_grid(self.notice_table, [(r['day'],r['company'],r['message'],
-                      'Прочитано' if r['seen'] else 'Новое') for r in rows])
+            scroll = self.notice_list.verticalScrollBar().value()
+            self.notice_list.clear()
+            for record in rows:
+                details = ' · '.join(filter(None, (record['company'], record['day'])))
+                prefix = '•  ' if not record['seen'] else ''
+                item = QListWidgetItem(prefix + record['message'] + ('\n'+details if details else ''))
+                item.setForeground(QColor('#2247b3' if not record['seen'] else '#526078'))
+                self.notice_list.addItem(item)
+            self.notice_empty.setVisible(not rows)
+            self.notice_list.verticalScrollBar().setValue(scroll)
         self.notice_rows = rows
 
 
 class AnalyticsView:
     def openAnalytics(self):
-        layout = self.page('Аналитика','Аналитика продаж')
+        director = self.user.role == ROLES[1]
+        caption = f'Аналитика отдела «{self.user.department}»' if director else 'Аналитика'
+        layout = self.page('Аналитика', caption,
+                           [button('Экспорт в Excel', lambda: self.export_report(data, self))]
+                           if director else [])
+        parameters = QGroupBox('Параметры отчёта')
+        form_layout = QVBoxLayout(parameters)
         period = combo([(1,'День'),(7,'Неделя'),(30,'Месяц')],7)
-        layout.addWidget(period)
-        layout.addWidget(button('Сформировать отчёт',lambda:self.report(period.currentData()),True))
-        layout.addStretch()
+        clients = self.clients.list()
+        department = filter_options(clients, 'department', 'Все отделы')
+        manager = filter_options(clients, 'owner', 'Все менеджеры')
+        options = QHBoxLayout()
+        form_layout.addLayout(options)
+        fields = [('Период', period), ('Отдел', department), ('Менеджер', manager)]
+        for label, control in fields:
+            if director and control is department:
+                continue
+            column = QVBoxLayout()
+            column.addWidget(muted(label))
+            column.addWidget(control)
+            options.addLayout(column, 1)
+        data = []
+        toolbar(form_layout, button('Создать отчёт', lambda: self.report(period.currentData(), data), True))
+        layout.addWidget(parameters)
+        summary = QHBoxLayout()
+        layout.addLayout(summary)
+        metrics = []
+        for caption in ('Выручка, BYN', 'Закрытые сделки', 'Средняя длительность, дн.'):
+            card = QGroupBox(caption)
+            inner = QVBoxLayout(card)
+            value = QLabel()
+            value.setObjectName('metric')
+            inner.addWidget(value)
+            summary.addWidget(card, 1)
+            metrics.append(value)
+        chart_box = QGroupBox('Продажи по менеджерам')
+        chart_layout = QVBoxLayout(chart_box)
+        chart = SalesChart()
+        chart_layout.addWidget(chart)
+        layout.addWidget(chart_box, 2)
+        report_box = QGroupBox('Сводная таблица')
+        report_layout = QVBoxLayout(report_box)
+        table = grid(self.report_headers, [])
+        report_layout.addWidget(table)
+        layout.addWidget(report_box, 2)
+        owners = {c['company']: c for c in clients}
 
-    def report(self,days):
-        data = self.reports.build(days)
+        def refresh():
+            data[:] = [r for r in self.reports.build(period.currentData())
+                       if r['company'] in owners
+                       and department.currentData() in (None, owners[r['company']]['department'])
+                       and manager.currentData() in (None, owners[r['company']]['owner'])]
+            for label, value in zip(metrics, self.report_metrics(data)):
+                label.setText(value)
+            sales = {}
+            for row in data:
+                name = owners[row['company']]['owner']
+                sales[name] = sales.get(name, 0) + row['revenue']
+            chart.values = sorted(sales.items(), key=lambda item: -item[1])
+            chart.update()
+            fill_grid(table, data)
+
+        for field in (period, department, manager):
+            field.currentIndexChanged.connect(refresh)
+        refresh()
+
+    report_headers = ['Клиент','Сделки','Выручка, BYN','Ср. срок, дн.']
+
+    def report_metrics(self, data):
+        total = sum(r['revenue'] for r in data)
+        count = sum(r['total'] for r in data)
+        duration = sum((r['duration'] or 0) * r['total'] for r in data)
+        return f'{total:,}'.replace(',', ' '), str(count), f'{duration/count:.1f}' if count else '—'
+
+    def export_report(self, data, parent):
+        path, _ = QFileDialog.getSaveFileName(parent, 'Экспорт отчёта', 'Продажи.xlsx', 'Excel (*.xlsx)')
+        if path:
+            try:
+                ExcelReportExporter().export(self.report_headers, data, path)
+            except OSError as err:
+                QMessageBox.warning(parent, 'Экспорт', str(err))
+
+    def report(self, days, data=None):
+        if data is None:
+            data = self.reports.build(days)
         dialog = QDialog(self)
         dialog.setWindowTitle('Отчёт по продажам')
-        dialog.resize(680,520)
+        dialog.resize(760,540)
         layout = QVBoxLayout(dialog)
+        total, count, duration = self.report_metrics(data)
         layout.addWidget(title(f'Продажи за {days} дн.'))
-        total = sum(r['revenue'] for r in data)
-        layout.addWidget(QLabel(f'Выручка: {total:,} BYN   ·   Закрыто сделок: {sum(r["total"] for r in data)}'))
-        headers = ['Клиент','Сделки','Выручка, BYN','Средняя длительность, дн.']
-        layout.addWidget(grid(headers,data))
-        for r in data[:5]:
-            bar = QProgressBar()
-            bar.setRange(0,max(1,total))
-            bar.setValue(r['revenue'])
-            bar.setFormat(f'{r["company"]}   {r["revenue"]} BYN')
-            layout.addWidget(bar)
-        def export():
-            path,_ = QFileDialog.getSaveFileName(dialog,'Экспорт отчёта','Продажи.xlsx','Excel (*.xlsx)')
-            if path:
-                try:
-                    ExcelReportExporter().export(headers,data,path)
-                except OSError as err:
-                    QMessageBox.warning(dialog,'Экспорт',str(err))
-        layout.addWidget(button('Скачать Excel',export))
-        layout.addWidget(button('Закрыть',dialog.accept))
+        layout.addWidget(muted(f'Выручка: {total} BYN   ·   Сделок: {count}   ·   Средняя длительность: {duration}'))
+        chart = SalesChart()
+        chart.values = [(r['company'], r['revenue']) for r in data[:6]]
+        layout.addWidget(chart)
+        layout.addWidget(grid(self.report_headers, data), 1)
+        toolbar(layout, button('Закрыть', dialog.accept),
+                button('Скачать Excel', lambda: self.export_report(data, dialog), True), heading=True)
         dialog.exec()
 
+
+class SalesChart(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.values = []
+        self.setMinimumHeight(145)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor('white'))
+        maximum = max((amount for _, amount in self.values), default=0)
+        if not maximum:
+            painter.setPen(QColor('#526078'))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, 'За выбранный период продаж нет')
+            return
+        values = self.values[:8]
+        step = max(1, (self.width()-16)//len(values))
+        baseline = self.height()-27
+        for index, (label, amount) in enumerate(values):
+            x = 8 + index*step
+            height = max(0, round((baseline-24)*amount/maximum))
+            painter.fillRect(x+8, baseline-height, max(1, step-16), height, QColor('#365cdb'))
+            painter.setPen(QColor('#314059'))
+            painter.drawText(x, baseline-height-19, step, 18, Qt.AlignmentFlag.AlignCenter, str(amount))
+            name = painter.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, step-5)
+            painter.drawText(x, baseline+3, step, 20, Qt.AlignmentFlag.AlignCenter, name)
 
 
 class MainWindow(ClientListView, ClientCardView, TaskDashboardView, NotificationView, AnalyticsView, QMainWindow):
@@ -525,13 +823,17 @@ class MainWindow(ClientListView, ClientCardView, TaskDashboardView, Notification
         self.setCentralWidget(self.shell)
         self.row = QHBoxLayout(self.shell)
         self.row.setContentsMargins(0,0,0,0)
+        self.row.setSpacing(0)
         side = QFrame()
         side.setObjectName('sidebar')
         side.setFixedWidth(205)
         nav = QVBoxLayout(side)
+        nav.setContentsMargins(10, 16, 10, 14)
+        nav.setSpacing(3)
         brand = QLabel('CRM')
         brand.setObjectName('brand')
         nav.addWidget(brand)
+        nav.addSpacing(18)
         self.row.addWidget(side)
         self.content = None
         self.links = {}
@@ -542,12 +844,18 @@ class MainWindow(ClientListView, ClientCardView, TaskDashboardView, Notification
         if user.role == ROLES[2]:
             pages.append(('Настройки',self.settings))
         for name, action in pages:
-            b = button(name,action)
+            label = name
+            if user.role == ROLES[1] and name in ('Клиенты', 'Задачи'):
+                label += ' отдела'
+            b = button(label,action)
             b.setCheckable(True)
             self.links[name] = b
             nav.addWidget(b)
         nav.addStretch()
-        nav.addWidget(QLabel(user.name+'\n'+user.role+' · '+user.department))
+        profile = QLabel(f'Роль: {user.role}\n{user.name}\n{user.department}')
+        profile.setObjectName('profile')
+        profile.setContentsMargins(8, 12, 0, 12)
+        nav.addWidget(profile)
         nav.addWidget(button('Выйти',self.logout))
         self.inbox = Inbox(db, user.id)
         self.notice_version = None
@@ -559,19 +867,33 @@ class MainWindow(ClientListView, ClientCardView, TaskDashboardView, Notification
         self.openClients()
 
     def logout(self):
-        if QMessageBox.question(self,'Выход','Вернуться к экрану входа?') == QMessageBox.StandardButton.Yes:
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Выход из системы')
+        dialog.setMinimumWidth(390)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.addWidget(title('Выход из системы'))
+        layout.addWidget(QLabel('Вы действительно хотите выйти?'))
+        actions = QHBoxLayout()
+        actions.addStretch()
+        actions.addWidget(button('Отмена', dialog.reject))
+        actions.addWidget(button('Выйти', dialog.accept, True))
+        layout.addLayout(actions)
+        if dialog.exec():
             self.logout_requested = True
             self.close()
 
-    def page(self,key,caption):
+    def page(self,key,caption,actions=()):
         if self.content:
             self.row.removeWidget(self.content)
             self.content.deleteLater()
         self.content = QWidget()
+        self.content.setObjectName('page')
         self.row.addWidget(self.content,1)
         layout = QVBoxLayout(self.content)
-        layout.setContentsMargins(20,20,20,20)
-        layout.addWidget(title(caption))
+        layout.setContentsMargins(22,20,22,20)
+        layout.setSpacing(12)
+        toolbar(layout, title(caption), *actions, heading=True)
         for name, b in self.links.items():
             b.setChecked(name==key)
         return layout
@@ -587,10 +909,7 @@ class MainWindow(ClientListView, ClientCardView, TaskDashboardView, Notification
             action(rows[idx])
 
     def settings(self):
-        layout = self.page('Настройки','Пользователи и роли')
         rows = self.access.users()
-        table = grid(['Имя','Роль','Отдел','Статус'],[(u['name'],u['role'],u['department'],'Активен' if u['active'] else 'Заблокирован') for u in rows])
-        layout.addWidget(table)
         def edit(u=None):
             name = QLineEdit(u['name'] if u else '')
             dept = QLineEdit(u['department'] if u else '')
@@ -607,8 +926,21 @@ class MainWindow(ClientListView, ClientCardView, TaskDashboardView, Notification
                         self.db.db.execute('update users set name=?,role=?,department=?,active=? where id=?',(*args,u['id']))
                     else:
                         self.db.db.execute('insert into users(name,role,department,active) values(?,?,?,?)',args)
-            if form(self,'Пользователь',[('Имя',name),('Роль',role),('Отдел',dept),('Статус',active)],save):
+            if form(self,'Редактирование пользователя' if u else 'Новый пользователь',
+                    [('Имя',name),('Роль',role),('Отдел',dept),('Статус',active)],save):
                 self.settings()
-        layout.addWidget(button('+ Новый пользователь',edit,True))
-        layout.addWidget(button('Редактировать пользователя',lambda:self.selected(table,rows,edit)))
+        layout = self.page('Настройки', 'Настройки системы')
+        panel = QGroupBox('Пользователи и роли')
+        inner = QVBoxLayout(panel)
+        toolbar(inner, muted(f'Пользователей: {len(rows)}'),
+                button('+ Добавить пользователя', edit, True), heading=True)
+        table = grid(['Имя','Роль','Отдел','Статус'],[(u['name'],u['role'],u['department'],'Активен' if u['active'] else 'Заблокирован') for u in rows])
+        for i, user in enumerate(rows):
+            color_cell(table, i, 3, '#17633c' if user['active'] else '#9d2534',
+                       '#e4f6e9' if user['active'] else '#fce9e9')
+        inner.addWidget(table)
+        action = lambda: self.selected(table, rows, edit)
+        toolbar(inner, button('Редактировать пользователя', action))
+        table.doubleClicked.connect(lambda _: action())
+        layout.addWidget(panel)
 
